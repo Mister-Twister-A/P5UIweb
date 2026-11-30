@@ -17,6 +17,7 @@ import {forwardRef,memo,useCallback,useEffect,useImperativeHandle,useMemo,useRef
 import {W,H,DUR,T,TR,ACT,SMOOTH,SHAKE,L,ev,qrot,noise} from './timeline';
 import PH,{DEFAULT_ASSETS} from './placeholders';
 
+
 let uid=0;const NODES=[];
 (function walk(l){for(const o of l){o.id=o.id||'n'+(uid++);NODES.push(o);walk(o.k||[])}})(T);
 const base=o=>({x:o.x||0,y:o.y||0,r:o.r||0,sx:o.sx??1,sy:o.sy??1,a:1});
@@ -54,7 +55,7 @@ const StartUI=forwardRef(function StartUI({assets:over={},fonts:fo={},blend:bl={
  const assets=useMemo(()=>{const m={...DEFAULT_ASSETS};for(const k in over)m[k]={...m[k],...over[k]};return m},[over]);
  const fonts={ui:'sans-serif',wild:'sans-serif',...fo},blend={red:'normal',blue:'plus-lighter',...bl};
  const [cur,setCur]=useState(0);
- const E=useRef({}),st=useRef({t:0,at:0,playing:autoPlay,seed:Math.random()*100,sel:{},cur:0}),box=useRef(null),stage=useRef(null);
+ const E=useRef({}),st=useRef({t:0,at:0,playing:false,seed:Math.random()*100,sel:{},cur:0}),box=useRef(null),stage=useRef(null);
  const live=useRef({});live.current={assets,speed,loop,endHold,onEnd,buttons,onSelect,onConfirm,active};
  const reg=useCallback((id,el)=>{if(el)E.current[id]=el;else delete E.current[id]},[]);
 
