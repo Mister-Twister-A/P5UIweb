@@ -12,12 +12,12 @@ const T=[
  // Keeping this group after the cat layers prevents the text from being obscured
  // while the cat sprite animates across the background.
  {id:'start',w:100,h:100,k:[
-  {x:590,y:-69.5,r:-5.9,w:363*1.5,h:498*1.5,sx:.551,sy:.551,as:'num1',k:[{x:90,y:0,w:200,h:50,numberDigit:'tens',fs:572,fc:'#fff',ff:'wild'}]},
-  {x:810,y:-85,r:-12.8,w:363*1.5,h:498*1.5,sx:.5839,sy:.5839,as:'num2',k:[{x:50,y:-30,r:-5.8,w:200,h:50,sx:1.86,sy:1.258,numberDigit:'ones',fs:440,fc:'#000',ff:'wild'}]},
+  {x:590,y:-69.5,r:-5.9,w:363*1.5,h:498*1.5,sx:.551,sy:.551,as:'num1',k:[{x:90,y:0,w:200,h:50,numberDigit:'tens',fs:500,fc:'#fff',ff:'wild'}]},
+  {x:810,y:-85,r:-12.8,w:363*1.5,h:498*1.5,sx:.5839,sy:.5839,as:'num2',k:[{x:50,y:-30,r:-5.8,w:200,h:50,sx:1,sy:1.3,numberDigit:'ones',fs:440,fc:'#000',ff:'wild'}]},
   {x:608.5,y:377.3,r:12.5,w:W,h:H,sx:.3087,sy:.117,bg:'#fff'},
-  {x:608.5,y:377.3,r:12.5,w:W,h:H,sx:.3033,sy:.1074,bg:'#000',k:[{x:0,y:0,w:200,h:50,sy:3,fitX:.79,txt:'Dont Look At Me',fs:248,fc:'#fff',ff:'menu'}]},
+  {x:608.5,y:377.3,r:12.5,w:W,h:H,sx:.3033,sy:.1074,bg:'#000',k:[{x:0,y:0,w:200,h:50, sx:0.8,sy:3,fitX:.79,txt:'Dont Look At Me',fs:248,fc:'#fff',ff:'menu'}]},
   {x:746,y:306,r:1.6,w:W,h:H,sx:.2004,sy:.1135,bg:'#000'},
-  {x:746,y:306,r:1.6,w:W,h:H,sx:.1969,sy:.1074,bg:'#fff',k:[{x:0,y:0,w:200,h:50,sx:1.4234,sy:3,fitX:.85,txt:'LIkE ThAT',fs:248,fc:'#000',ff:'menu'}]}]},
+  {x:746,y:306,r:1.6,w:W,h:H,sx:.1969,sy:.1074,bg:'#fff',k:[{x:0,y:0,w:200,h:50,sx:1.26,sy:3,fitX:.85,txt:'LIkE ThAT',fs:248,fc:'#000',ff:'menu'}]}]},
  {id:'command',x:270,y:-290,r:345.525,w:2107,h:747,sx:.3432,sy:.3432,as:'command',txt:'COMMAND',fs:420,fc:'#fff',ff:'wild'}]},
 {id:'money',x:-294,y:-384,w:200,h:50,txt:'143,461 ',fs:55,fc:'#fff',ff:'ui'},
 {id:'yen',x:-378.9,y:-386.2,w:284,h:384,sx:.32987,sy:.32987,as:'yen'},

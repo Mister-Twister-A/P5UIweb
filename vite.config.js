@@ -3,5 +3,5 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
-  base: '/P5UIweb/',
+  //base: '/P5UIweb/',
 })

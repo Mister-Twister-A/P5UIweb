@@ -14,8 +14,10 @@ const btnRect=id=>{const o=NODES.find(n=>n.id===id),sx=finalVal(id,'sx',o.sx??1)
 const rnd=m=>(Math.random()*2-1)*m,PAD=15;
 const NB={position:'absolute',left:'50%',top:'50%',display:'flex',alignItems:'center',justifyContent:'center',whiteSpace:'nowrap',backgroundRepeat:'no-repeat'};
 
-const Node=memo(function Node({o,reg,assets,fonts,blend,desc}){
- const txt=o.id==='desc'?desc:o.txt;
+const Node=memo(function Node({o,reg,assets,fonts,blend,desc,number}){
+ const txt = o.numberDigit
+  ? String(number + 1).padStart(2, '0')[o.numberDigit === 'tens' ? 0 : 1]
+  : o.id === 'desc' ? desc : o.txt;
  const a=o.as?assets[o.as]:null;
  const style={...NB,width:o.w,height:o.h,marginLeft:-o.w/2,marginTop:-o.h/2,fontSize:o.fs,color:o.fc,fontFamily:o.ff?fonts[o.ff]:undefined,
   background:o.bg,display:o.hide?'none':'flex',filter:o.dark?'brightness(0)':undefined,transform:tf(base(o))};
@@ -25,7 +27,7 @@ const Node=memo(function Node({o,reg,assets,fonts,blend,desc}){
   {o.svg&&<svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{position:'absolute',left:0,top:0}}>
    <polygon ref={el=>reg('pr',el)} fill="rgb(252,0,3)" style={{mixBlendMode:blend.red,display:'none'}}/>
    <polygon ref={el=>reg('pb',el)} fill="rgb(5,255,245)" style={{mixBlendMode:blend.blue,display:'none'}}/></svg>}
-  {(o.k||[]).map(k=><Node key={k.id} o={k} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={desc}/>)}
+  {(o.k||[]).map(k=><Node key={k.id} o={k} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={desc} number={number}/>)}
  </div>});
 
 const StartUI=forwardRef(function StartUI({assets:over={},fonts:fo={},blend:bl={},autoPlay=true,loop=false,speed=1,hotkey='e',endHold=1.5,onEnd,style,
@@ -79,6 +81,6 @@ const StartUI=forwardRef(function StartUI({assets:over={},fonts:fo={},blend:bl={
 
  return <div ref={box} style={{position:'relative',width:'100%',aspectRatio:`${W}/${H}`,overflow:'hidden',...style}}>
   <div ref={stage} style={{position:'absolute',left:0,top:0,width:W,height:H,transformOrigin:'0 0',background:'#1b1b22',overflow:'hidden'}}>
-   {T.map(o=><Node key={o.id} o={o} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={descriptions[cur]}/>)}
+   {T.map(o=><Node key={o.id} o={o} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={descriptions[cur]} number={cur}/>)}
   </div></div>});
 export default StartUI;
