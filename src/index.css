@@ -1,0 +1,5 @@
+@font-face { font-family: "Flap Jacks"; src: url("./assets/Flap_Jacks_NF_W01_Regular.ttf"); }
+@font-face { font-family: "CC Wild Words"; src: url("./assets/cc-wild-words-bold-italic.ttf"); }
+@font-face { font-family: "Persona 5 Menu"; src: url("./assets/persona-5-menu-font-prototype.ttf") format("truetype"); font-weight: 400; font-style: normal; font-display: swap; }
+html, body, #root { margin: 0; height: 100%; background: #000; overflow: hidden; }
+#root { display: flex; align-items: center; justify-content: center; }
