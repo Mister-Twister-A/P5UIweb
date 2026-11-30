@@ -1,3 +1,18 @@
+/**
+ * <StartUI /> – React port of the Unity "StartUI" Timeline (1920x1080 design canvas, scaled to fit its parent).
+ *
+ * Swap placeholders for your own art:
+ *   <StartUI assets={{
+ *     cat:{src:catSheet, cols:5, rows:1, frames:5,  fps:12},   // spritesheet
+ *     bg: {src:bgSheet,  cols:9, rows:5, frames:45, fps:40},   // spritesheet
+ *     skill:{src:skillPng}, item:{src:itemPng}, conf:{src:confPng},
+ *     num1:{src:n1}, num2:{src:n2}, command:{src:cmd}, yen:{src:yen} }} />
+ * Fonts: declare @font-face for your TTFs, then pass fonts={{ui:'"Flap Jacks", sans-serif', wild:'"CC Wild Words", sans-serif'}}.
+ * Menu: after the intro the animation holds on its last frame (loop=false). Up/Down arrows move the selector between `buttons`
+ *   (ids from timeline.js: 'skill','item','conf'), `descriptions` sets the DESC text per button, Enter calls onConfirm(index,id).
+ * `active={false}` makes the menu ignore the keyboard (use it while another screen is on top). It keeps its state, so it is still on its last frame when you show it again.
+ * Imperative API via ref: replay(), play(), pause(), seek(seconds).
+ */
 import {forwardRef,memo,useCallback,useEffect,useImperativeHandle,useMemo,useRef,useState} from 'react';
 import {W,H,DUR,T,TR,ACT,SMOOTH,SHAKE,L,ev,qrot,noise} from './timeline';
 import PH,{DEFAULT_ASSETS} from './placeholders';
@@ -14,20 +29,24 @@ const btnRect=id=>{const o=NODES.find(n=>n.id===id),sx=finalVal(id,'sx',o.sx??1)
 const rnd=m=>(Math.random()*2-1)*m,PAD=15;
 const NB={position:'absolute',left:'50%',top:'50%',display:'flex',alignItems:'center',justifyContent:'center',whiteSpace:'nowrap',backgroundRepeat:'no-repeat'};
 
-const Node=memo(function Node({o,reg,assets,fonts,blend,desc,number}){
- const txt = o.numberDigit
-  ? String(number + 1).padStart(2, '0')[o.numberDigit === 'tens' ? 0 : 1]
-  : o.id === 'desc' ? desc : o.txt;
+const Node=memo(function Node({o,reg,assets,fonts,blend,desc,selectedIndex=0}){
+ const number=String(selectedIndex+1).padStart(2,'0');
+ const txt=o.id==='desc'?desc:o.numberDigit==='tens'?number[0]:o.numberDigit==='ones'?number[1]:o.txt;
  const a=o.as?assets[o.as]:null;
+ // Keep animated menu glyphs inside their backing plates. The zero and 2/3 are
+ // especially wide in CC Wild Words, so fit them horizontally without changing
+ // their Unity-derived vertical scale or the plate transforms.
+ const fitX=o.numberDigit==='tens'?.66:o.numberDigit==='ones'?(txt==='1'?1:.49):(o.fitX??1);
+ const textStyle=fitX!==1?{display:'inline-block',transform:`scaleX(${fitX})`,transformOrigin:'center center'}:undefined;
  const style={...NB,width:o.w,height:o.h,marginLeft:-o.w/2,marginTop:-o.h/2,fontSize:o.fs,color:o.fc,fontFamily:o.ff?fonts[o.ff]:undefined,
   background:o.bg,display:o.hide?'none':'flex',filter:o.dark?'brightness(0)':undefined,transform:tf(base(o))};
  if(a){style.backgroundImage=`url(${a.src||ph(o.as)})`;style.backgroundSize=`${(a.cols||1)*100}% ${(a.rows||1)*100}%`}
  return <div ref={el=>reg(o.id,el)} style={style}>
-  {txt&&(!a||!a.src)&&<span style={a?{position:'absolute',transform:'skewX(-12deg)'}:undefined}>{txt}</span>}
+  {txt&&(!a||!a.src)&&<span style={a?{position:'absolute',transform:'skewX(-12deg)'}:textStyle}>{txt}</span>}
   {o.svg&&<svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} style={{position:'absolute',left:0,top:0}}>
    <polygon ref={el=>reg('pr',el)} fill="rgb(252,0,3)" style={{mixBlendMode:blend.red,display:'none'}}/>
    <polygon ref={el=>reg('pb',el)} fill="rgb(5,255,245)" style={{mixBlendMode:blend.blue,display:'none'}}/></svg>}
-  {(o.k||[]).map(k=><Node key={k.id} o={k} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={desc} number={number}/>)}
+  {(o.k||[]).map(k=><Node key={k.id} o={k} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={desc} selectedIndex={selectedIndex}/>)}
  </div>});
 
 const StartUI=forwardRef(function StartUI({assets:over={},fonts:fo={},blend:bl={},autoPlay=true,loop=false,speed=1,hotkey='e',endHold=1.5,onEnd,style,
@@ -81,6 +100,6 @@ const StartUI=forwardRef(function StartUI({assets:over={},fonts:fo={},blend:bl={
 
  return <div ref={box} style={{position:'relative',width:'100%',aspectRatio:`${W}/${H}`,overflow:'hidden',...style}}>
   <div ref={stage} style={{position:'absolute',left:0,top:0,width:W,height:H,transformOrigin:'0 0',background:'#1b1b22',overflow:'hidden'}}>
-   {T.map(o=><Node key={o.id} o={o} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={descriptions[cur]} number={cur}/>)}
+   {T.map(o=><Node key={o.id} o={o} reg={reg} assets={assets} fonts={fonts} blend={blend} desc={descriptions[cur]} selectedIndex={cur}/>)}
   </div></div>});
 export default StartUI;

@@ -1,5 +1,20 @@
+/**
+ * <SkillScreen /> – React port of the Unity "SkillButtonPress" Timeline (1920x1080 design canvas, scaled to fit its parent).
+ * Plays once when mounted and holds its last frame. Esc calls onExit().
+ *
+ * assets = { bg:{src,cols,rows,frames,fps}, command:{src}, yen:{src}, skillcat:{src,cols,rows,frames} }  (same objects StartUI uses, plus skillcat)
+ * fonts  = { ui:'"Flap Jacks", sans-serif' }
+ *
+ * How the Unity pieces map to the DOM:
+ *  - Rotation note (checked against Unity screenshots): quaternion curves (the mask slabs) are relative to the object's scene rotation,
+ *    euler curves (white lines, COMMAND, texts) are absolute. That is what puts the star/cat edge exactly on white_line2.
+ *  - The black part of the white background is limited to the wedge between the two white lines (the rest of the white stays white).
+ *  - UnityEngine.UI.Mask rects ("mask", "mask (1)", "mask (2)") are rotated 4756x9069 slabs animated by the timeline.
+ *  - MaskProjectionUI / MaskTransformUpdater + UiShader: a graphic is drawn only inside its mask rect (_OutsideDiscard=1),
+ *    or tinted by _OutsideColor outside it (_OutsideDiscard=0). _MaskInvert flips inside/outside. Done here with clip-path.
+ */
 import {useEffect,useRef} from 'react';
-import {W,H} from './timeline';
+import {W,H,SHAKE,noise} from './timeline';
 import {SK_DUR,SK_MASK,SK_CURVES as C,SK_ACT,SK_CAT_FRAMES} from './skillTimeline';
 
 /* ---------- curve evaluation (Unity Hermite with the stored in/out slopes) ---------- */
@@ -20,6 +35,7 @@ const BASE={
  cmd:{x:30,y:-251,w:2107,h:747,sx:.3432,sy:.3432,r:14.475},
  l1:{x:469,y:-463,w:100,h:100,sx:.125,sy:16.958,r:-59.959},l2:{x:-34,y:35,w:100,h:100,sx:.125,sy:16.958,r:-22.582},
  desc:{x:338,y:-413,w:200,h:50,sx:1,sy:1,r:0},nosk:{x:326,y:302,w:200,h:50,sx:1.433,sy:1.433,r:0},
+ mask:{x:2756,y:64,sx:1,sy:1,r:-25},mask1:{x:2494,y:-89,sx:1,sy:1,r:-25},mask2:{x:3350,y:-1563,sx:1,sy:1,r:-60.484},   // (mask2 is not used any more: the black part is the wedge between the lines)
  money:{x:-294,y:-384,w:200,h:50,sx:1,sy:1,r:0},yen:{x:-378.9,y:-386.2,w:284,h:384,sx:.33,sy:.33,r:0}};
 const CURVE_OF={cat1n:null,cat1r:null};                 // clones share the animation of their source object
 const ACT_OF={cat1n:'cat1',cat1r:'cat1'};
@@ -33,19 +49,13 @@ const WRAP={position:'absolute',left:0,top:0,width:W,height:H};
 function value(id,tl){const b=BASE[id]||{x:0,y:0,sx:1,sy:1,r:0},c=C[CURVE_OF[id]===undefined?id:CURVE_OF[id]]||{};
  const v={x:b.x,y:b.y,r:b.r,sx:b.sx,sy:b.sy,a:1};
  if(c.x)v.x=evF(c.x,tl);if(c.y)v.y=evF(c.y,tl);if(c.a)v.a=evF(c.a,tl);
- if(c.q)v.r=evQ(c.q,tl);else if(c.r)v.r=evF(c.r,tl);
+ if(c.q)v.r=b.r+evQ(c.q,tl);                                    // quaternion curves are relative to the scene rotation
+ else if(c.r)v.r=evF(c.r,tl);
  return v}
 function maskPts(m){const hw=50*SK_MASK.sx,hh=50*SK_MASK.sy,th=m.r*Math.PI/180,co=Math.cos(th),si=Math.sin(th);
  return[[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,b])=>{const x=a*hw,y=b*hh;return[W/2+m.x+x*co-y*si,H/2-(m.y+x*si+y*co)]})}
 const inside=p=>'polygon('+p.map(q=>q[0].toFixed(1)+'px '+q[1].toFixed(1)+'px').join(',')+')';
 const outside=p=>'path(evenodd,"M-200 -200H2200V1300H-200Z M'+p.map(q=>q[0].toFixed(1)+' '+q[1].toFixed(1)).join(' L')+'Z")';
-// (1) The star/cat region's edge (mask slab) locks onto white_line2 once it is created: the slab is rotated like the line and
-//     placed so its right edge lies exactly on it; it blends over the 1/60 s before the line appears.
-const F0=0.4167,F1=0.4333,ss=u=>u*u*(3-2*u);
-function followLine(m,l2,tl){const w=ss(Math.min(1,Math.max(0,(tl-F0)/(F1-F0))));if(w<=0)return m;
- const r=l2.r*Math.PI/180,hw=50*SK_MASK.sx,tx=l2.x-Math.cos(r)*hw,ty=l2.y-Math.sin(r)*hw;
- let ro=m.r;ro+=Math.round((l2.r-ro)/180)*180;               // a slab looks the same after 180 degrees: take the nearest equivalent angle
- return{x:m.x+(tx-m.x)*w,y:m.y+(ty-m.y)*w,r:ro+(l2.r-ro)*w}}
 // (2) Black only between the two white lines: the wedge {left of white_line} ∩ {right of white_line2}, clipped to a big box.
 function wedge(l1,l2){let P=[[-4000,-4000],[4000,-4000],[4000,4000],[-4000,4000]];
  for(const[nx,ny,c]of[[-Math.cos(l1.r*Math.PI/180),-Math.sin(l1.r*Math.PI/180),l1],[Math.cos(l2.r*Math.PI/180),Math.sin(l2.r*Math.PI/180),l2]]){
@@ -55,19 +65,22 @@ function wedge(l1,l2){let P=[[-4000,-4000],[4000,-4000],[4000,4000],[-4000,4000]
   P=Q;if(!P.length)break}
  return P.map(([x,y])=>[W/2+x,H/2-y])}
 const active=(id,tl)=>{const r=SK_ACT[ACT_OF[id]||id];return!r||r.some(([a,b])=>tl>=a&&tl<b)};
-function catFrame(tl){let f=0;for(const[t,i]of SK_CAT_FRAMES){if(tl>=t)f=i;else break}return f}
+const SK_CAT_CLIP_END=0.5167;   // the cat clip ends here; in the Unity reference the cat then shows its first frame again
+function catFrame(tl){if(tl>=SK_CAT_CLIP_END)return 0;let f=0;for(const[t,i]of SK_CAT_FRAMES){if(tl>=t)f=i;else break}return f}
 const sheetPos=(f,c,r)=>(c>1?(f%c)/(c-1)*100:0)+'% '+(r>1?Math.floor(f/c)/(r-1)*100:0)+'%';
 
 export default function SkillScreen({assets={},fonts={},onExit,onEnd,speed=1,style}){
- const boxRef=useRef(null),stage=useRef(null),E=useRef({}),live=useRef({});live.current={assets,onExit,onEnd,speed};
+ const boxRef=useRef(null),stage=useRef(null),E=useRef({}),live=useRef({}),seed=useRef(Math.random()*100);live.current={assets,onExit,onEnd,speed};
  const reg=id=>el=>{if(el)E.current[id]=el;else delete E.current[id]};
  useEffect(()=>{
   let raf,last=performance.now(),t=0,ended=false;
   const draw=now=>{const tl=Math.min(t,SK_DUR),as=live.current.assets,V={};
    const m={};for(const k of MASKS)m[k]=value(k,tl);
-   m.mask=followLine(m.mask,value('l2',tl),tl);
    const P={mask:maskPts(m.mask),mask1:maskPts(m.mask1),mask2:maskPts(m.mask2)};
    const set=(id,css)=>{const e=E.current[id];if(e)Object.assign(e.style,css)};
+   const sh=tl-SHAKE.start;let sx=0,sy=0;
+   if(sh>=0&&sh<SHAKE.dur){const f=1-sh/SHAKE.dur;sx=noise(seed.current,sh*SHAKE.freq)*SHAKE.mag*f;sy=noise(seed.current+50,sh*SHAKE.freq)*SHAKE.mag*f}
+   set('shake',{transform:`translate(${sx}px,${-sy}px)`});
    // clip wrappers (the clip-path lives on an untransformed full-canvas wrapper so it is in canvas pixels)
    {const wp=wedge(value('l1',tl),value('l2',tl));set('w_bp',{clipPath:wp.length>2?inside(wp):'polygon(0 0,0 0,0 0)'})}   // black part: only between the two white lines
    set('w_bg',{clipPath:inside(P.mask)});            // Background: mask, discard outside
@@ -92,6 +105,9 @@ export default function SkillScreen({assets={},fonts={},onExit,onEnd,speed=1,sty
  },[]);
 
  const sheet=a=>a&&a.src?{backgroundImage:`url(${a.src})`,backgroundSize:`${(a.cols||1)*100}% ${(a.rows||1)*100}%`}:{};
+ // TMP text: box w x h anchored at its centre; the text area starts at the box's left/top, a negative right margin widens it
+ const tmp=(id,text,{fs,mr=0,lh=1.2,stroke})=><div ref={reg(id)} style={{...box(BASE[id]),display:'block',transform:tf({...BASE[id],a:1})}}>
+  <div style={{position:'absolute',left:0,top:0,width:BASE[id].w+mr,height:BASE[id].h,textAlign:'center',whiteSpace:'pre',fontSize:fs,lineHeight:lh,color:'#fff',fontFamily:fonts.wild,textTransform:'uppercase',...(stroke?{WebkitTextStroke:stroke,paintOrder:'stroke fill'}:null)}}>{text}</div></div>;
  const txt=(id,text,fs)=><div ref={reg(id)} style={{...box(BASE[id]),fontSize:fs,color:'#fff',fontFamily:fonts.ui,transform:tf({...BASE[id],a:1})}}>{text}</div>;
  const img=(id,a)=><div ref={reg(id)} style={{...box(BASE[id]),...sheet(a)}}/>;
  const cat=(id)=><div ref={reg(id)} style={{...box(BASE[id]),...sheet(assets.skillcat)}}/>;
@@ -100,19 +116,21 @@ export default function SkillScreen({assets={},fonts={},onExit,onEnd,speed=1,sty
    <feColorMatrix type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"/></filter></svg>
   <div ref={stage} style={{...WRAP,transformOrigin:'0 0',background:'#1b1b22',overflow:'hidden'}}>
    {/* Shake_holder content, in hierarchy order */}
-   <div style={{...box({w:W,h:H}),transform:'scale(2.1492)',background:'rgba(255,0,0,.67)'}}/>
-   <div ref={reg('white')} style={{...box(BASE.white),background:'#fff'}}/>
-   <div ref={reg('w_bp')} style={WRAP}><div ref={reg('bp')} style={{...box(BASE.bp),background:'#000'}}/></div>
-   <div ref={reg('w_bg')} style={WRAP}>{img('bg',assets.bg)}</div>
-   <div ref={reg('w_cat')} style={WRAP}>{cat('cat')}</div>
-   <div ref={reg('w_c1n')} style={WRAP}>{cat('cat1n')}</div>
-   <div ref={reg('w_c1r')} style={{...WRAP,filter:'url(#skOutsideRed)'}}>{cat('cat1r')}</div>
-   {img('cmd',assets.command)}
+   <div ref={reg('shake')} style={WRAP}>
+    <div style={{...box({w:W,h:H}),transform:'scale(2.1492)',background:'rgba(255,0,0,.67)'}}/>
+    <div ref={reg('white')} style={{...box(BASE.white),background:'#fff'}}/>
+    <div ref={reg('w_bp')} style={WRAP}><div ref={reg('bp')} style={{...box(BASE.bp),background:'#000'}}/></div>
+    <div ref={reg('w_bg')} style={WRAP}>{img('bg',assets.bg)}</div>
+    <div ref={reg('w_cat')} style={WRAP}>{cat('cat')}</div>
+    <div ref={reg('w_c1n')} style={WRAP}>{cat('cat1n')}</div>
+    <div ref={reg('w_c1r')} style={{...WRAP,filter:'url(#skOutsideRed)'}}>{cat('cat1r')}</div>
+    {img('cmd',assets.command)}
+   </div>
    {/* Canvas-level objects */}
    <div ref={reg('l1')} style={{...box(BASE.l1),background:'#fff'}}/>
    <div ref={reg('l2')} style={{...box(BASE.l2),background:'#fff'}}/>
-   {txt('desc','Use a skill',36)}
-   {txt('nosk','- No Skills To Use -',36)}
+   {tmp('desc','Whoose skill\nwould you like\nto use?',{fs:34.6,mr:150.23,lh:1.08,stroke:'1.2px #000'})}
+   {tmp('nosk','- No Skills To Use -',{fs:36,mr:296.64})}
    {txt('money','143,461 ',55)}
    {img('yen',assets.yen)}
   </div></div>}
